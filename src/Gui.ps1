@@ -19,17 +19,19 @@ function Add-Control($Type, $Props) {
 $null       = Add-Control Label @{ Text = $cpu.Name; Location = '20,15'; Size = '400,24' }
 $modeLabel  = Add-Control Label @{ Location = '20,42'; Size = '400,32'; Font = New-Object System.Drawing.Font('Segoe UI Semibold', 14) }
 $speedLabel = Add-Control Label @{ Text = 'Speed: measuring...'; Location = '20,78'; Size = '400,24' }
-$ecoButton  = Add-Control Button @{ Text = "99%`nTurbo off: cooler, steadier"; Location = '20,112'; Size = '195,80' }
-$maxButton  = Add-Control Button @{ Text = "Up to 180%`nTurbo on: full speed"; Location = '225,112'; Size = '195,80' }
+$ecoButton  = Add-Control Button @{ Text = "99%`nTurbo off"; Location = '20,112'; Size = '126,80' }
+$midButton  = Add-Control Button @{ Text = "Up to 150%`nLimited turbo"; Location = '157,112'; Size = '126,80' }
+$maxButton  = Add-Control Button @{ Text = "Up to 180%`nFull turbo"; Location = '294,112'; Size = '126,80' }
 $undoButton = Add-Control Button @{ Text = 'Restore original settings'; Location = '20,204'; Size = '400,34' }
 $safeLabel  = Add-Control Label @{ Text = $safety.Message; Location = '20,250'; Size = '400,90' }
 $safeLabel.ForeColor = switch ($safety.Level) { 'OK' { 'DarkGreen' } 'Warning' { 'DarkOrange' } default { 'Firebrick' } }
-$maxButton.Enabled = $safety.Level -ne 'Blocked'
+$midButton.Enabled = $maxButton.Enabled = $safety.Level -ne 'Blocked'
 
 function Update-Mode {
     $mode = Get-CpuMode
-    $modeLabel.Text = switch ($mode) { '99' { 'Mode: 99% (turbo off)' } '180' { 'Mode: 180% (turbo on)' } default { 'Mode: custom' } }
+    $modeLabel.Text = switch ($mode) { '99' { 'Mode: 99% (turbo off)' } '150' { 'Mode: 150% (limited turbo)' } '180' { 'Mode: 180% (full turbo)' } default { 'Mode: custom' } }
     $ecoButton.BackColor = if ($mode -eq '99') { 'LightGreen' } else { 'WhiteSmoke' }
+    $midButton.BackColor = if ($mode -eq '150') { 'LightGreen' } else { 'WhiteSmoke' }
     $maxButton.BackColor = if ($mode -eq '180') { 'LightGreen' } else { 'WhiteSmoke' }
 }
 function Invoke-Change([scriptblock]$Change) {
@@ -39,6 +41,7 @@ function Invoke-Change([scriptblock]$Change) {
     Update-Mode
 }
 $ecoButton.Add_Click({ Invoke-Change { Set-CpuMode -Mode 99 } })
+$midButton.Add_Click({ Invoke-Change { Set-CpuMode -Mode 150 } })
 $maxButton.Add_Click({ Invoke-Change { Set-CpuMode -Mode 180 } })
 $undoButton.Add_Click({ Invoke-Change { Restore-CpuSettings } })
 

@@ -52,6 +52,8 @@ $script:Settings = [ordered]@{
     MinState  = [guid]'893dee8e-2bef-41e0-89c6-b55d0929964c'
     MinState1 = [guid]'893dee8e-2bef-41e0-89c6-b55d0929964d'
     BoostMode = [guid]'be337238-0d82-4146-a960-4f3749d470c7'
+    MaxFreq   = [guid]'75b0ae3f-bce0-45a7-8c89-c9611c25e100'   # MHz, 0 = no limit
+    MaxFreq1  = [guid]'75b0ae3f-bce0-45a7-8c89-c9611c25e101'
 }
 $script:DefaultBackup = Join-Path $env:LOCALAPPDATA 'CPU-Optimizer\backup.json'
 
@@ -67,7 +69,10 @@ function Get-CpuSettings {
     [pscustomobject]$result
 }
 
-# Which mode the settings amount to on the current power source: 99, 180 or Custom.
+# Frequency limit for the 150% mode, in MHz.
+function Get-CpuLimitMHz { [int]([math]::Round((Get-CpuInfo).BaseMHz / 100) * 150) }
+
+# Which mode the settings amount to on the current power source: 99, 150, 180 or Custom.
 function Get-CpuMode {
     param(
         [guid]$Scheme = [CpuOptimizer.Power]::GetActive(),
@@ -76,7 +81,12 @@ function Get-CpuMode {
     $s = Get-CpuSettings -Scheme $Scheme
     $max = @($s.MaxState.$Source, $s.MaxState1.$Source | Where-Object { $_ -ge 0 })
     if (@($max | Where-Object { $_ -ne 99 }).Count -eq 0) { return '99' }
-    if (@($max | Where-Object { $_ -ne 100 }).Count -eq 0 -and $s.BoostMode.$Source -ne 0) { return '180' }
+    if (@($max | Where-Object { $_ -ne 100 }).Count -eq 0 -and $s.BoostMode.$Source -ne 0) {
+        $freq = @($s.MaxFreq.$Source, $s.MaxFreq1.$Source | Where-Object { $_ -ge 0 })
+        if (@($freq | Where-Object { $_ -ne 0 }).Count -eq 0) { return '180' }
+        $limit = Get-CpuLimitMHz
+        if (@($freq | Where-Object { $_ -ne $limit }).Count -eq 0) { return '150' }
+    }
     'Custom'
 }
 
@@ -114,14 +124,18 @@ function Update-ActiveScheme {
 
 function Set-CpuMode {
     param(
-        [Parameter(Mandatory)][ValidateSet('99', '180')][string]$Mode,
+        [Parameter(Mandatory)][ValidateSet('99', '150', '180')][string]$Mode,
         [guid]$Scheme = [CpuOptimizer.Power]::GetActive(),
         [string]$BackupPath = $script:DefaultBackup,
         [switch]$Force
     )
-    if ($Mode -eq '180' -and -not $Force) {
+    if ($Mode -ne '99' -and -not $Force) {
         $safety = Get-CpuSafety
         if ($safety.Level -eq 'Blocked') { throw $safety.Message }
+    }
+
+    if ($Mode -eq '150' -and [CpuOptimizer.Power]::Read($Scheme, $script:Settings.MaxFreq, $true) -lt 0) {
+        throw 'This version of Windows has no frequency limit setting, so 150% mode is not available.'
     }
 
     # Save the original values once per power plan, before the first change.
@@ -130,10 +144,23 @@ function Set-CpuMode {
         $backup["$Scheme"] = Get-CpuSettings -Scheme $Scheme
         New-Item -ItemType Directory -Force (Split-Path $BackupPath) | Out-Null
         $backup | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $BackupPath -Encoding UTF8
+    } elseif (-not $backup["$Scheme"].PSObject.Properties['MaxFreq']) {
+        # Backup from a version without 150% mode, which never changed these two.
+        $now = Get-CpuSettings -Scheme $Scheme
+        foreach ($name in 'MaxFreq', 'MaxFreq1') {
+            $backup["$Scheme"] | Add-Member -NotePropertyName $name -NotePropertyValue $now.$name
+        }
+        $backup | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $BackupPath -Encoding UTF8
     }
 
     $max = if ($Mode -eq '99') { 99 } else { 100 }
     foreach ($ac in $true, $false) {
+        # Set the limit before allowing turbo, so a failure here never leaves turbo unlimited.
+        if ($Mode -ne '99') {
+            $limit = if ($Mode -eq '150') { Get-CpuLimitMHz } else { 0 }
+            Set-CpuValue $Scheme 'MaxFreq' $ac $limit
+            Set-CpuValue $Scheme 'MaxFreq1' $ac $limit
+        }
         foreach ($name in 'MinState', 'MinState1') {
             # A minimum above the maximum would contradict it.
             if ([CpuOptimizer.Power]::Read($Scheme, $script:Settings[$name], $ac) -gt $max) {
@@ -142,7 +169,7 @@ function Set-CpuMode {
         }
         Set-CpuValue $Scheme 'MaxState' $ac $max
         Set-CpuValue $Scheme 'MaxState1' $ac $max
-        if ($Mode -eq '180' -and [CpuOptimizer.Power]::Read($Scheme, $script:Settings.BoostMode, $ac) -eq 0) {
+        if ($Mode -ne '99' -and [CpuOptimizer.Power]::Read($Scheme, $script:Settings.BoostMode, $ac) -eq 0) {
             Set-CpuValue $Scheme 'BoostMode' $ac 2   # Aggressive, the usual Windows default
         }
     }
@@ -160,6 +187,7 @@ function Restore-CpuSettings {
     }
     $saved = $backup["$Scheme"]
     foreach ($name in $script:Settings.Keys) {
+        if (-not $saved.PSObject.Properties[$name]) { continue }
         if ($saved.$name.AC -ge 0) { Set-CpuValue $Scheme $name $true  $saved.$name.AC }
         if ($saved.$name.DC -ge 0) { Set-CpuValue $Scheme $name $false $saved.$name.DC }
     }

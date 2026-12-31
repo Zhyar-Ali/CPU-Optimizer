@@ -37,10 +37,24 @@ try {
     Assert-Equal '99 99' "$($s.MaxState.AC) $($s.MaxState.DC)" '99 mode caps AC and battery'
     Assert-Equal '99' $s.MinState.AC 'minimum never exceeds maximum'
 
+    # Make the backup look like one from the first version, which had no frequency values.
+    $old = Get-Content $backup -Raw | ConvertFrom-Json
+    foreach ($name in 'MaxFreq', 'MaxFreq1') { $old."$copy".PSObject.Properties.Remove($name) }
+    $old | ConvertTo-Json -Depth 5 | Set-Content $backup -Encoding UTF8
+
+    $limit = [int]([math]::Round((Get-CpuInfo).BaseMHz / 100) * 150)
+    Set-CpuMode -Mode 150 -Scheme $copy -BackupPath $backup -Force
+    $s = Get-CpuSettings -Scheme $copy
+    foreach ($src in 'AC', 'DC') {
+        Assert-Equal '150' (Get-CpuMode -Scheme $copy -Source $src) "150 mode is applied ($src)"
+        Assert-Equal "$limit $limit" "$($s.MaxFreq.$src) $($s.MaxFreq1.$src)" "150 mode limits both core types to $limit MHz ($src)"
+    }
+
     Set-CpuMode -Mode 180 -Scheme $copy -BackupPath $backup -Force
     $s = Get-CpuSettings -Scheme $copy
     foreach ($src in 'AC', 'DC') { Assert-Equal '180' (Get-CpuMode -Scheme $copy -Source $src) "180 mode is applied ($src)" }
     Assert-Equal '100 100' "$($s.MaxState.AC) $($s.MaxState.DC)" '180 mode removes the cap'
+    Assert-Equal '0 0' "$($s.MaxFreq.AC) $($s.MaxFreq1.AC)" '180 mode removes the frequency limit'
     Assert-Equal '2' $s.BoostMode.AC '180 mode turns disabled boost back on'
 
     Restore-CpuSettings -Scheme $copy -BackupPath $backup

@@ -1,15 +1,16 @@
 <#
 .SYNOPSIS
-Switch the CPU between 99% (turbo off) and up to 180% (turbo on).
+Switch the CPU between 99% (turbo off), 150% (limited turbo) and up to 180% (full turbo).
 .EXAMPLE
 .\cpu-optimizer.cmd            Opens the window
 .\cpu-optimizer.cmd 99         Turbo off
-.\cpu-optimizer.cmd 180        Turbo on
+.\cpu-optimizer.cmd 150        Limited turbo
+.\cpu-optimizer.cmd 180        Full turbo
 .\cpu-optimizer.cmd status     Shows the current mode and speed
 .\cpu-optimizer.cmd restore    Puts the original settings back
 #>
 param(
-    [Parameter(Position = 0)][ValidateSet('gui', '99', '180', 'status', 'restore')][string]$Action = 'gui',
+    [Parameter(Position = 0)][ValidateSet('gui', '99', '150', '180', 'status', 'restore')][string]$Action = 'gui',
     [switch]$Force
 )
 $ErrorActionPreference = 'Stop'
@@ -27,7 +28,7 @@ try {
     $cpu = Get-CpuInfo
     $safety = Get-CpuSafety $cpu
     Write-Host "CPU:     $($cpu.Name)"
-    Write-Host "Mode:    $(switch (Get-CpuMode) { '99' { '99% (turbo off)' } '180' { '180% (turbo on)' } default { 'Custom' } })"
+    Write-Host "Mode:    $(switch (Get-CpuMode) { '99' { '99% (turbo off)' } '150' { '150% (limited turbo)' } '180' { '180% (full turbo)' } default { 'Custom' } })"
     Write-Host "Speed:   $(Get-CpuPerformance)% of base clock right now (fastest core)"
     Write-Host "Safety:  [$($safety.Level)] $($safety.Message)"
     exit 0
