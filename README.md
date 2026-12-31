@@ -87,3 +87,7 @@ powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
 ```
 
 The tests use a temporary copy of your power plan and do not change your active settings.
+
+## License
+
+MIT. You are free to use, change and share the code. See [LICENSE](LICENSE).
