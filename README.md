@@ -1,6 +1,8 @@
 # CPU-Optimizer
 
-A small Windows tool that switches your CPU between three modes:
+A small Windows tool that switches your CPU between three modes, for less heat and noise or more speed.
+
+![The CPU-Optimizer window with its three mode buttons](docs/window.png)
 
 | Mode | What it does | Good for |
 |---|---|---|
@@ -92,6 +94,10 @@ powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
 ```
 
 The tests use a temporary copy of your power plan and do not change your active settings.
+
+## Contributing
+
+Reports from other CPUs are very welcome, especially AMD and laptops. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
