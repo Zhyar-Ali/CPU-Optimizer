@@ -48,6 +48,7 @@ Run these from the CPU-Optimizer folder:
 .\cpu-optimizer.cmd 180        Full turbo
 .\cpu-optimizer.cmd status     Show the current mode, speed and safety check
 .\cpu-optimizer.cmd restore    Put your original settings back
+.\cpu-optimizer.cmd help       Show all commands without changing settings
 ```
 
 ## Is it safe?
@@ -94,6 +95,12 @@ powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
 ```
 
 The tests use a temporary copy of your power plan and do not change your active settings.
+
+To test only the help command without accessing power plans:
+
+```
+powershell -ExecutionPolicy Bypass -File tests\test-help.ps1
+```
 
 ## Contributing
 

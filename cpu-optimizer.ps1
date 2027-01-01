@@ -8,12 +8,29 @@ Switch the CPU between 99% (turbo off), 150% (limited turbo) and up to 180% (ful
 .\cpu-optimizer.cmd 180        Full turbo
 .\cpu-optimizer.cmd status     Shows the current mode and speed
 .\cpu-optimizer.cmd restore    Puts the original settings back
+.\cpu-optimizer.cmd help       Lists the available commands (no settings changed)
 #>
 param(
-    [Parameter(Position = 0)][ValidateSet('gui', '99', '150', '180', 'status', 'restore')][string]$Action = 'gui',
+    [Parameter(Position = 0)][ValidateSet('gui', '99', '150', '180', 'status', 'restore', 'help')][string]$Action = 'gui',
     [switch]$Force
 )
 $ErrorActionPreference = 'Stop'
+# Handle help before loading the CPU module or accessing Windows power plans.
+switch ($Action) {
+    'help' {
+        Write-Output @'
+CPU-Optimizer commands:
+  cpu-optimizer.cmd          Open the graphical interface
+  cpu-optimizer.cmd 99       Disable turbo for lower heat and noise
+  cpu-optimizer.cmd 150      Limit turbo to 150% of the CPU base clock
+  cpu-optimizer.cmd 180      Use full turbo within the CPU's own limits
+  cpu-optimizer.cmd status   Display current mode, CPU speed and safety
+  cpu-optimizer.cmd restore  Restore saved power-plan settings
+  cpu-optimizer.cmd help     Show this help and exit
+'@
+        exit 0
+    }
+}
 try {
     Import-Module (Join-Path $PSScriptRoot 'src\CpuOptimizer.psm1') -Force
     switch ($Action) {
